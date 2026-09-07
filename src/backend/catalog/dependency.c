@@ -51,11 +51,6 @@
 #include "catalog/pg_parameter_acl.h"
 #include "catalog/pg_policy.h"
 #include "catalog/pg_proc.h"
-#include "catalog/pg_propgraph_element.h"
-#include "catalog/pg_propgraph_element_label.h"
-#include "catalog/pg_propgraph_label.h"
-#include "catalog/pg_propgraph_label_property.h"
-#include "catalog/pg_propgraph_property.h"
 #include "catalog/pg_publication.h"
 #include "catalog/pg_publication_namespace.h"
 #include "catalog/pg_publication_rel.h"
@@ -1496,11 +1491,6 @@ doDeletion(const ObjectAddress *object, int flags)
 		case AccessMethodRelationId:
 		case AccessMethodOperatorRelationId:
 		case AccessMethodProcedureRelationId:
-		case PropgraphElementRelationId:
-		case PropgraphElementLabelRelationId:
-		case PropgraphLabelRelationId:
-		case PropgraphLabelPropertyRelationId:
-		case PropgraphPropertyRelationId:
 		case NamespaceRelationId:
 		case TSParserRelationId:
 		case TSDictionaryRelationId:
@@ -2221,25 +2211,6 @@ find_expr_references_walker(Node *node,
 		add_object_address(TypeRelationId, rowexpr->row_typeid, 0,
 						   context->addrs);
 	}
-	else if (IsA(node, GraphLabelRef))
-	{
-		GraphLabelRef *glr = (GraphLabelRef *) node;
-
-		/* GRAPH_TABLE label reference depends on the property graph label */
-		add_object_address(PropgraphLabelRelationId, glr->labelid, 0,
-						   context->addrs);
-	}
-	else if (IsA(node, GraphPropertyRef))
-	{
-		GraphPropertyRef *gpr = (GraphPropertyRef *) node;
-
-		/*
-		 * GRAPH_TABLE property reference depends on the property graph
-		 * property
-		 */
-		add_object_address(PropgraphPropertyRelationId, gpr->propid, 0,
-						   context->addrs);
-	}
 	else if (IsA(node, RowCompareExpr))
 	{
 		RowCompareExpr *rcexpr = (RowCompareExpr *) node;
@@ -2352,7 +2323,6 @@ find_expr_references_walker(Node *node,
 			switch (rte->rtekind)
 			{
 				case RTE_RELATION:
-				case RTE_GRAPH_TABLE:
 					add_object_address(RelationRelationId, rte->relid, 0,
 									   context->addrs);
 					break;
