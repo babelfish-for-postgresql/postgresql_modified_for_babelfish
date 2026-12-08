@@ -37,6 +37,7 @@
 #include "parser/parse_coerce.h"
 #include "utils/selfuncs.h"
 
+setop_child_tlist_hook_type setop_child_tlist_hook = NULL;
 
 static void bbf_copy_setop_tle_resorigname(TargetEntry *dst, const TargetEntry *src);
 static RelOptInfo *recurse_set_operations(Node *setOp, PlannerInfo *root,
@@ -276,6 +277,9 @@ recurse_set_operations(Node *setOp, PlannerInfo *root,
 									 subroot->processed_tlist,
 									 refnames_tlist,
 									 &trivial_tlist);
+		if (setop_child_tlist_hook)
+			tlist = (*setop_child_tlist_hook) (root, colTypes, tlist,
+											   &trivial_tlist);
 		rel->reltarget = create_pathtarget(root, tlist);
 
 		/* Return the fully-fledged tlist to caller, too */

@@ -55,4 +55,9 @@ extern void preprocess_aggrefs(PlannerInfo *root, Node *clause);
  */
 extern RelOptInfo *plan_set_operations(PlannerInfo *root);
 
+/* Hook to adjust the target list of a set operation leaf above its subquery */
+typedef List *(*setop_child_tlist_hook_type) (PlannerInfo *root, List *colTypes,
+											  List *tlist, bool *trivial_tlist);
+extern PGDLLEXPORT setop_child_tlist_hook_type setop_child_tlist_hook;
+
 #endif							/* PREP_H */
