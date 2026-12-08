@@ -80,6 +80,7 @@
 
 plansource_complete_hook_type plansource_complete_hook = NULL;
 plansource_revalidate_hook_type plansource_revalidate_hook = NULL;
+plansource_force_custom_plan_hook_type plansource_force_custom_plan_hook = NULL;
 
 /*
  * This is the head of the backend's list of "saved" CachedPlanSources (i.e.,
@@ -495,7 +496,7 @@ CompleteCachedPlan(CachedPlanSource *plansource,
 	plansource->resultDesc = PlanCacheComputeResultDesc(querytree_list);
 
 	if (plansource_complete_hook)
-		(* plansource_complete_hook) (plansource);
+		(*plansource_complete_hook) (plansource);
 
 	MemoryContextSwitchTo(oldcxt);
 
@@ -736,7 +737,7 @@ RevalidateCachedQuery(CachedPlanSource *plansource,
 	 */
 	if (plansource->is_valid && plansource_revalidate_hook)
 	{
-		if (!(* plansource_revalidate_hook) (plansource))
+		if (!(*plansource_revalidate_hook) (plansource))
 			plansource->is_valid = false;
 	}
 
@@ -1307,6 +1308,7 @@ GetCachedPlan(CachedPlanSource *plansource, ParamListInfo boundParams,
 	CachedPlan *plan = NULL;
 	List	   *qlist;
 	bool		customplan;
+	bool		hook_forced_customplan = false;
 
 	/* Assert caller is doing things in a sane order */
 	Assert(plansource->magic == CACHEDPLANSOURCE_MAGIC);
@@ -1319,7 +1321,11 @@ GetCachedPlan(CachedPlanSource *plansource, ParamListInfo boundParams,
 	qlist = RevalidateCachedQuery(plansource, queryEnv);
 
 	/* Decide whether to use a custom plan */
-	customplan = choose_custom_plan(plansource, boundParams);
+	if (plansource_force_custom_plan_hook)
+		hook_forced_customplan =
+			plansource_force_custom_plan_hook(plansource);
+	customplan = hook_forced_customplan ||
+		choose_custom_plan(plansource, boundParams);
 
 	if (!customplan)
 	{
@@ -1363,7 +1369,8 @@ GetCachedPlan(CachedPlanSource *plansource, ParamListInfo boundParams,
 			 * find it's a loser, but we don't want to actually execute that
 			 * plan.
 			 */
-			customplan = choose_custom_plan(plansource, boundParams);
+			customplan = hook_forced_customplan ||
+				choose_custom_plan(plansource, boundParams);
 
 			/*
 			 * If we choose to plan again, we need to re-copy the query_list,
@@ -1378,10 +1385,16 @@ GetCachedPlan(CachedPlanSource *plansource, ParamListInfo boundParams,
 	{
 		/* Build a custom plan */
 		plan = BuildCachedPlan(plansource, qlist, boundParams, queryEnv);
-		/* Accumulate total costs of custom plans */
-		plansource->total_custom_cost += cached_plan_cost(plan, true);
 
-		plansource->num_custom_plans++;
+		/*
+		 * A hook-forced plan is a transient alternative to the generic plan.
+		 * Do not let its cost affect the normal generic/custom heuristic.
+		 */
+		if (!hook_forced_customplan)
+		{
+			plansource->total_custom_cost += cached_plan_cost(plan, true);
+			plansource->num_custom_plans++;
+		}
 	}
 	else
 	{

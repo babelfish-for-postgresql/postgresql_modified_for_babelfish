@@ -784,7 +784,7 @@ subquery_planner(PlannerGlobal *glob, Query *parse, PlannerInfo *parent_root,
 	 * differ from defaults.
 	 */
 	if (persisted_col_rewrite_hook)
-		parse = root->parse = persisted_col_rewrite_hook(root->parse);
+		parse = root->parse = persisted_col_rewrite_hook(root, root->parse);
 
 	/*
 	 * If this is a simple UNION ALL query, flatten it into an appendrel. We
