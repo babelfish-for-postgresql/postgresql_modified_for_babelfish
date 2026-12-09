@@ -55,4 +55,26 @@ extern void preprocess_aggrefs(PlannerInfo *root, Node *clause);
  */
 extern RelOptInfo *plan_set_operations(PlannerInfo *root);
 
+extern List *generate_setop_tlist(List *colTypes, List *colCollations,
+								  Index varno,
+								  bool hack_constants,
+								  List *input_tlist,
+								  List *refnames_tlist,
+								  bool *trivial_tlist);
+
+/*
+ * Hook to build the targetlist that casts a set operation child (leaf
+ * subquery or nested set operation) to its parent's column types, in place
+ * of generate_setop_tlist()
+ */
+typedef List *(*setop_child_tlist_hook_type) (PlannerInfo *root,
+											  List *colTypes,
+											  List *colCollations,
+											  Index varno,
+											  bool hack_constants,
+											  List *input_tlist,
+											  List *refnames_tlist,
+											  bool *trivial_tlist);
+extern PGDLLEXPORT setop_child_tlist_hook_type setop_child_tlist_hook;
+
 #endif							/* PREP_H */

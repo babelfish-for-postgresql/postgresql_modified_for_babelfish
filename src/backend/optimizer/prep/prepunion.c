@@ -37,6 +37,7 @@
 #include "parser/parse_coerce.h"
 #include "utils/selfuncs.h"
 
+setop_child_tlist_hook_type setop_child_tlist_hook = NULL;
 
 static void bbf_copy_setop_tle_resorigname(TargetEntry *dst, const TargetEntry *src);
 static RelOptInfo *recurse_set_operations(Node *setOp, PlannerInfo *root,
@@ -65,12 +66,13 @@ static List *plan_union_children(PlannerInfo *root,
 								 List **tlist_list,
 								 List **istrivial_tlist);
 static void postprocess_setop_rel(PlannerInfo *root, RelOptInfo *rel);
-static List *generate_setop_tlist(List *colTypes, List *colCollations,
-								  Index varno,
-								  bool hack_constants,
-								  List *input_tlist,
-								  List *refnames_tlist,
-								  bool *trivial_tlist);
+static List *setop_child_tlist(PlannerInfo *root,
+							   List *colTypes, List *colCollations,
+							   Index varno,
+							   bool hack_constants,
+							   List *input_tlist,
+							   List *refnames_tlist,
+							   bool *trivial_tlist);
 static List *generate_append_tlist(List *colTypes, List *colCollations,
 								   List *input_tlists,
 								   List *refnames_tlist);
@@ -270,12 +272,12 @@ recurse_set_operations(Node *setOp, PlannerInfo *root,
 			elog(ERROR, "unexpected outer reference in set operation subquery");
 
 		/* Figure out the appropriate target list for this subquery. */
-		tlist = generate_setop_tlist(colTypes, colCollations,
-									 rtr->rtindex,
-									 true,
-									 subroot->processed_tlist,
-									 refnames_tlist,
-									 &trivial_tlist);
+		tlist = setop_child_tlist(root, colTypes, colCollations,
+								  rtr->rtindex,
+								  true,
+								  subroot->processed_tlist,
+								  refnames_tlist,
+								  &trivial_tlist);
 		rel->reltarget = create_pathtarget(root, tlist);
 
 		/* Return the fully-fledged tlist to caller, too */
@@ -316,12 +318,12 @@ recurse_set_operations(Node *setOp, PlannerInfo *root,
 			bool		trivial_tlist;
 			ListCell   *lc;
 
-			*pTargetList = generate_setop_tlist(colTypes, colCollations,
-												0,
-												false,
-												*pTargetList,
-												refnames_tlist,
-												&trivial_tlist);
+			*pTargetList = setop_child_tlist(root, colTypes, colCollations,
+											 0,
+											 false,
+											 *pTargetList,
+											 refnames_tlist,
+											 &trivial_tlist);
 			*istrivial_tlist = trivial_tlist;
 			target = create_pathtarget(root, *pTargetList);
 
@@ -1359,6 +1361,31 @@ postprocess_setop_rel(PlannerInfo *root, RelOptInfo *rel)
 }
 
 /*
+ * Generate the targetlist that casts a set operation child (a leaf subquery
+ * or a nested set operation) to its parent's column types.  An extension can
+ * take this over with setop_child_tlist_hook; the hook usually calls
+ * generate_setop_tlist() itself and adjusts the result.
+ */
+static List *
+setop_child_tlist(PlannerInfo *root,
+				  List *colTypes, List *colCollations,
+				  Index varno,
+				  bool hack_constants,
+				  List *input_tlist,
+				  List *refnames_tlist,
+				  bool *trivial_tlist)
+{
+	if (setop_child_tlist_hook)
+		return (*setop_child_tlist_hook) (root, colTypes, colCollations,
+										  varno, hack_constants,
+										  input_tlist, refnames_tlist,
+										  trivial_tlist);
+	return generate_setop_tlist(colTypes, colCollations, varno,
+								hack_constants, input_tlist,
+								refnames_tlist, trivial_tlist);
+}
+
+/*
  * Generate targetlist for a set-operation plan node
  *
  * colTypes: OID list of set-op's result column datatypes
@@ -1369,7 +1396,7 @@ postprocess_setop_rel(PlannerInfo *root, RelOptInfo *rel)
  * refnames_tlist: targetlist to take column names from
  * trivial_tlist: output parameter, set to true if targetlist is trivial
  */
-static List *
+List *
 generate_setop_tlist(List *colTypes, List *colCollations,
 					 Index varno,
 					 bool hack_constants,

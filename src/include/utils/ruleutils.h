@@ -65,4 +65,11 @@ typedef void (*pltsql_substitute_simple_column_names_hook_type) (RangeTblEntry *
 																  int num_cols);
 extern PGDLLEXPORT pltsql_substitute_simple_column_names_hook_type pltsql_substitute_simple_column_names_hook;
 
+/*
+ * Hook to replace the set operation tree of a query before it is printed,
+ * e.g. to cast set operation children whose types differ from their parent's
+ */
+typedef Query *(*deparse_setop_query_hook_type) (Query *query);
+extern PGDLLEXPORT deparse_setop_query_hook_type deparse_setop_query_hook;
+
 #endif							/* RULEUTILS_H */
