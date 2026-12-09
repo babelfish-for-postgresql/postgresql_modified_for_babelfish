@@ -3256,15 +3256,17 @@ find_coercion_pathway(Oid targetTypeId, Oid sourceTypeId,
 {
 	CoercionPathType result = COERCION_PATH_NONE;
 	HeapTuple	tuple;
+	const char *dump_restore = GetConfigOption("babelfishpg_tsql.dump_restore", true, false);
 
 	*funcid = InvalidOid;
 
 	/*
-	 * An extension can supply its own casts (T-SQL allows more implicit
-	 * casts). The hook decides when its casts apply and returns
-	 * COERCION_PATH_NONE otherwise.
+	 * T-SQL allows more implicit casting in general.
+	 * check if rules (defiend with "assignment" property) is supported in T-SQL
 	 */
-	if (find_coercion_pathway_hook != NULL)
+	if ((sql_dialect == SQL_DIALECT_TSQL ||
+	    (dump_restore && strcmp(dump_restore, "on") == 0)) && /* execute hook if dialect is T-SQL or while restoring babelfish database */
+	    find_coercion_pathway_hook != NULL)
 	{
 		result = find_coercion_pathway_hook(sourceTypeId, targetTypeId, ccontext, funcid);
 
