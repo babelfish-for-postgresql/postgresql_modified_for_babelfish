@@ -340,6 +340,7 @@ bool		quote_all_identifiers = false;
 
 print_pltsql_function_arguments_hook_type print_pltsql_function_arguments_hook = NULL;
 pltsql_substitute_simple_column_names_hook_type pltsql_substitute_simple_column_names_hook = NULL;
+deparse_setop_query_hook_type deparse_setop_query_hook = NULL;
 
 
 /* ----------
@@ -5937,7 +5938,11 @@ get_select_query_def(Query *query, deparse_context *context)
 	 */
 	if (query->setOperations)
 	{
-		get_setop_query(query->setOperations, query, context);
+		Query	   *setop_query = query;
+
+		if (deparse_setop_query_hook)
+			setop_query = (*deparse_setop_query_hook) (query);
+		get_setop_query(setop_query->setOperations, setop_query, context);
 		/* ORDER BY clauses must be simple in this case */
 		force_colno = true;
 	}
