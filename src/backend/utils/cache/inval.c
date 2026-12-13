@@ -1553,6 +1553,15 @@ CacheInvalidateENRHeapTuple(Relation relation,
 		return;
 
 	/*
+	 * pg_depend and pg_shdepend rows of an ENR live only in the ENR lists and
+	 * are read without a snapshot (see systable_getnext), so no backend needs
+	 * its catalog snapshot invalidated.
+	 */
+	tupleRelId = RelationGetRelid(relation);
+	if (RelationInvalidatesSnapshotsOnly(tupleRelId))
+		return;
+
+	/*
 	 * If we're not prepared to queue invalidation messages for this
 	 * subtransaction level, get ready now.
 	 */
@@ -1561,16 +1570,9 @@ CacheInvalidateENRHeapTuple(Relation relation,
 	/*
 	 * First let the catcache do its thing
 	 */
-	tupleRelId = RelationGetRelid(relation);
-	if (RelationInvalidatesSnapshotsOnly(tupleRelId))
-	{
-		databaseId = IsSharedRelation(tupleRelId) ? InvalidOid : MyDatabaseId;
-		RegisterSnapshotInvalidation((InvalidationInfo *) transInvalInfo, databaseId, tupleRelId);
-	}
-	else
-		PrepareToInvalidateCacheTuple(relation, tuple, newtuple,
-									  RegisterENRCatcacheInvalidation,
-									  (void *) transInvalInfo);
+	PrepareToInvalidateCacheTuple(relation, tuple, newtuple,
+								  RegisterENRCatcacheInvalidation,
+								  (void *) transInvalInfo);
 
 	/*
 	 * Now, is this tuple one of the primary definers of a relcache entry? See
