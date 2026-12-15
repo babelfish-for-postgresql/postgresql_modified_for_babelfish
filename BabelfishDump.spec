@@ -26,7 +26,7 @@
 
 Name: BabelfishDump
 Summary: Postgresql dump utilities modified for Babelfish
-Version: 17.5
+Version: 18.7
 Release: 1%{?dist}%{?_trivial}%{?_buildid}
 License: PostgreSQL
 Url: https://github.com/babelfish-for-postgresql/postgresql_modified_for_babelfish
@@ -151,6 +151,15 @@ LD_LIBRARY_PATH=%{_builddir}/%{name}/src/interfaces/libpq $RPM_BUILD_ROOT/usr/bi
 %{_bindir}/bbf_dumpall
 
 %changelog
+* Tue Dec 15 2026 ANJU BHARTI <abanju@amazon.com> - 18.7-1
+- Preserve long T-SQL column names in deparsing and pg_dump
+
+* Tue Dec 15 2026 ANJU BHARTI <abanju@amazon.com> - 18.7-1
+- Add pg_dump support for babelfish_identifier_mapping catalog
+
+* Tue Dec 15 2026 ANJU BHARTI <abanju@amazon.com> - 18.7-1
+- Support dump of long view column names and alias resolution
+
 * Wed Dec 11 2024 Sharu Goel <goelshar@amazon.com> - 17.5-1
 - Add support to dump linked roles associated with members of db_owner role
 
