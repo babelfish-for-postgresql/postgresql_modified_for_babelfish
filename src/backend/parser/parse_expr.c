@@ -2437,6 +2437,30 @@ transformCoalesceExpr(ParseState *pstate, CoalesceExpr *c)
 	newc->args = newcoercedargs;
 	newc->location = c->location;
 	newc->tsql_is_null = c->tsql_is_null;
+
+	/*
+	 * T-SQL ISNULL returns the typmod of its first argument (see
+	 * coalesce_typmod_hook), so the other arguments are length-coerced to it
+	 * with explicit-cast semantics: strings and binaries are padded or
+	 * truncated, and time types are rounded, as in SQL Server.
+	 */
+	if (sql_dialect == SQL_DIALECT_TSQL && c->tsql_is_null && coalesce_typmod_hook)
+	{
+		int32		typmod = (*coalesce_typmod_hook) (newc);
+
+		if (typmod >= 0)
+		{
+			ListCell   *lc;
+
+			for_each_from(lc, newc->args, 1)
+				lfirst(lc) = coerce_to_target_type(pstate, (Node *) lfirst(lc),
+												   newc->coalescetype,
+												   newc->coalescetype, typmod,
+												   COERCION_EXPLICIT,
+												   COERCE_IMPLICIT_CAST, -1);
+		}
+	}
+
 	return (Node *) newc;
 }
 
