@@ -87,6 +87,8 @@ InvokePreAddConstraintsHook_type InvokePreAddConstraintsHook = NULL;
 transform_check_constraint_expr_hook_type transform_check_constraint_expr_hook = NULL;
 drop_relation_refcnt_hook_type drop_relation_refcnt_hook = NULL;
 GetNextAttributeVersion_hook_type GetNextAttributeVersion_hook = NULL;
+persisted_col_hook_type persisted_col_hook = NULL;
+generated_temp_table_use_catalog_hook_type generated_temp_table_use_catalog_hook = NULL;
 
 /* Potentially set by pg_upgrade_support functions */
 Oid			binary_upgrade_next_heap_pg_class_oid = InvalidOid;
@@ -1424,6 +1426,7 @@ AddNewRelationType(const char *typeName,
  *
  *      Returns true if there are dependencies on
  *		- User defined data types
+ *		- Generated column expressions
  */
 bool CheckTempTableHasDependencies(TupleDesc tupdesc)
 {
@@ -1432,8 +1435,21 @@ bool CheckTempTableHasDependencies(TupleDesc tupdesc)
 
 	for (i = 0; i < natts; i++)
 	{
-		Oid atttypid = TupleDescAttr(tupdesc, i)->atttypid;
-		HeapTuple tup = SearchSysCache1(TYPEOID, ObjectIdGetDatum(atttypid));
+		Oid atttypid;
+		HeapTuple tup;
+
+		/*
+		 * Generated expressions can depend on extension-owned functions and
+		 * operators. Keep these temporary tables catalog-backed so their
+		 * pg_attrdef dependencies are recorded in pg_depend.
+		 */
+		if (TupleDescAttr(tupdesc, i)->attgenerated &&
+			generated_temp_table_use_catalog_hook != NULL &&
+			generated_temp_table_use_catalog_hook())
+			return true;
+
+		atttypid = TupleDescAttr(tupdesc, i)->atttypid;
+		tup = SearchSysCache1(TYPEOID, ObjectIdGetDatum(atttypid));
 
 		if (HeapTupleIsValid(tup))
 		{
@@ -3892,12 +3908,16 @@ cookDefault(ParseState *pstate,
 		/* Disallow refs to other generated columns */
 		check_nested_generated(pstate, expr);
 
-		/* Disallow mutable functions */
-		if (contain_mutable_functions_after_planning((Expr *) expr))
-			ereport(ERROR,
-					(errcode(ERRCODE_INVALID_OBJECT_DEFINITION),
-					 errmsg("generation expression is not immutable")));
-
+		/* hook to handle stable func in computed columns */
+		if (!persisted_col_hook ||
+			persisted_col_hook(expr) != NULL)
+		{
+			/* Disallow mutable functions */
+			if (contain_mutable_functions_after_planning((Expr *) expr))
+				ereport(ERROR,
+						(errcode(ERRCODE_INVALID_OBJECT_DEFINITION),
+						 errmsg("generation expression is not immutable")));
+		}
 		/* Check security of expressions for virtual generated column */
 		if (attgenerated == ATTRIBUTE_GENERATED_VIRTUAL)
 			check_virtual_generated_security(pstate, expr);
