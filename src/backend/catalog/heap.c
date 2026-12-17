@@ -88,6 +88,7 @@ transform_check_constraint_expr_hook_type transform_check_constraint_expr_hook =
 drop_relation_refcnt_hook_type drop_relation_refcnt_hook = NULL;
 GetNextAttributeVersion_hook_type GetNextAttributeVersion_hook = NULL;
 persisted_col_hook_type persisted_col_hook = NULL;
+generated_temp_table_use_catalog_hook_type generated_temp_table_use_catalog_hook = NULL;
 
 /* Potentially set by pg_upgrade_support functions */
 Oid			binary_upgrade_next_heap_pg_class_oid = InvalidOid;
@@ -1425,6 +1426,7 @@ AddNewRelationType(const char *typeName,
  *
  *      Returns true if there are dependencies on
  *		- User defined data types
+ *		- Generated column expressions
  */
 bool CheckTempTableHasDependencies(TupleDesc tupdesc)
 {
@@ -1433,8 +1435,21 @@ bool CheckTempTableHasDependencies(TupleDesc tupdesc)
 
 	for (i = 0; i < natts; i++)
 	{
-		Oid atttypid = TupleDescAttr(tupdesc, i)->atttypid;
-		HeapTuple tup = SearchSysCache1(TYPEOID, ObjectIdGetDatum(atttypid));
+		Oid atttypid;
+		HeapTuple tup;
+
+		/*
+		 * Generated expressions can depend on extension-owned functions and
+		 * operators. Keep these temporary tables catalog-backed so their
+		 * pg_attrdef dependencies are recorded in pg_depend.
+		 */
+		if (TupleDescAttr(tupdesc, i)->attgenerated &&
+			generated_temp_table_use_catalog_hook != NULL &&
+			generated_temp_table_use_catalog_hook())
+			return true;
+
+		atttypid = TupleDescAttr(tupdesc, i)->atttypid;
+		tup = SearchSysCache1(TYPEOID, ObjectIdGetDatum(atttypid));
 
 		if (HeapTupleIsValid(tup))
 		{
