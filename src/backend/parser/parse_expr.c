@@ -113,9 +113,8 @@ static Node *make_nulltest_from_distinct(ParseState *pstate,
 static List *ExpandChecksumStar(ParseState *pstate, FuncCall *fn, int location);
 
 lookup_param_hook_type lookup_param_hook = NULL;
-handle_constant_literals_hook_type handle_constant_literals_hook = NULL;
 set_common_typmod_case_expr_hook_type set_common_typmod_case_expr_hook = NULL;
-set_common_typmod_coalesce_expr_hook_type set_common_typmod_coalesce_expr_hook = NULL;
+coerce_coalesce_args_hook_type coerce_coalesce_args_hook = NULL;
 post_transform_expr_recurse_hook_type post_transform_expr_recurse_hook = NULL;
 
 /*
@@ -2390,38 +2389,27 @@ transformCoalesceExpr(ParseState *pstate, CoalesceExpr *c)
 		newc->coalescetype = select_common_type(pstate, newargs, "COALESCE", NULL);
 	/* coalescecollid will be set by parse_collate.c */
 
-	/* Convert arguments if necessary */
-	foreach(args, newargs)
+	newc->tsql_is_null = c->tsql_is_null;
+
+	/*
+	 * In T-SQL, the hook converts the arguments to the common type and to
+	 * the length of the ISNULL or COALESCE result.
+	 */
+	if (sql_dialect == SQL_DIALECT_TSQL && coerce_coalesce_args_hook)
+		newcoercedargs = (*coerce_coalesce_args_hook) (pstate, newargs, newc);
+	else
 	{
-		Node	   *e = (Node *) lfirst(args);
-		Node	   *newe;
-
-		/*
-		 *	T-SQL treats constant string literals as VARCHAR. Hence,
-		 *	coercing into VARCHAR before coercing it to the common type.
-		 */
-		if (sql_dialect == SQL_DIALECT_TSQL && !c->tsql_is_null && handle_constant_literals_hook)
+		/* Convert arguments if necessary */
+		foreach(args, newargs)
 		{
-			e = (*handle_constant_literals_hook)(pstate, e);
-		}
+			Node	   *e = (Node *) lfirst(args);
+			Node	   *newe;
 
-		newe = coerce_to_common_type(pstate, e,
-									 newc->coalescetype,
-									 "COALESCE");
-
-		/*
-		 * If we get a RelabelType node, we would need to adjust its typmod
-		 * as coerce_to_common_type function does not do length-coercion.
-		 * This is required when coercing a domain to its base type and since
-		 * domains are allowed to have typmod in TSQL mode, we should preserve
-		 * the typmod in this case.
-		 */
-		if (sql_dialect == SQL_DIALECT_TSQL && IsA(newe, RelabelType))
-		{
-			if (exprTypmod(newe) != exprTypmod(e))
-				((RelabelType *)newe)->resulttypmod = exprTypmod(e);
+			newe = coerce_to_common_type(pstate, e,
+										 newc->coalescetype,
+										 "COALESCE");
+			newcoercedargs = lappend(newcoercedargs, newe);
 		}
-		newcoercedargs = lappend(newcoercedargs, newe);
 	}
 
 	/* if any subexpression contained a SRF, complain */
@@ -2437,16 +2425,6 @@ transformCoalesceExpr(ParseState *pstate, CoalesceExpr *c)
 
 	newc->args = newcoercedargs;
 	newc->location = c->location;
-	newc->tsql_is_null = c->tsql_is_null;
-
-	/*
-	 * Following hook will be used to set the typmod of all the ISNULL and
-	 * COALESCE arguments. It gets the arguments before they were coerced to
-	 * the common type.
-	 */
-	if (sql_dialect == SQL_DIALECT_TSQL && set_common_typmod_coalesce_expr_hook)
-		(*set_common_typmod_coalesce_expr_hook) (pstate, newargs, newc);
-
 	return (Node *) newc;
 }
 
