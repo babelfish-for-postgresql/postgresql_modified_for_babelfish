@@ -115,6 +115,7 @@ static List *ExpandChecksumStar(ParseState *pstate, FuncCall *fn, int location);
 lookup_param_hook_type lookup_param_hook = NULL;
 handle_constant_literals_hook_type handle_constant_literals_hook = NULL;
 set_common_typmod_case_expr_hook_type set_common_typmod_case_expr_hook = NULL;
+set_common_typmod_coalesce_expr_hook_type set_common_typmod_coalesce_expr_hook = NULL;
 post_transform_expr_recurse_hook_type post_transform_expr_recurse_hook = NULL;
 
 /*
@@ -2437,6 +2438,15 @@ transformCoalesceExpr(ParseState *pstate, CoalesceExpr *c)
 	newc->args = newcoercedargs;
 	newc->location = c->location;
 	newc->tsql_is_null = c->tsql_is_null;
+
+	/*
+	 * Following hook will be used to set the typmod of all the ISNULL and
+	 * COALESCE arguments. It gets the arguments before they were coerced to
+	 * the common type.
+	 */
+	if (sql_dialect == SQL_DIALECT_TSQL && set_common_typmod_coalesce_expr_hook)
+		(*set_common_typmod_coalesce_expr_hook) (pstate, newargs, newc);
+
 	return (Node *) newc;
 }
 
