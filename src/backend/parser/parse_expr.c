@@ -2381,24 +2381,19 @@ transformCoalesceExpr(ParseState *pstate, CoalesceExpr *c)
 		newargs = lappend(newargs, newe);
 	}
 
-	if (sql_dialect == SQL_DIALECT_TSQL && select_common_type_hook && c->tsql_is_null)
-		newc->coalescetype = select_common_type(pstate, newargs, "ISNULL", NULL);
-	else if(sql_dialect == SQL_DIALECT_TSQL && select_common_type_hook)
-		newc->coalescetype = select_common_type(pstate, newargs, "TSQL_COALESCE", NULL);
-	else
-		newc->coalescetype = select_common_type(pstate, newargs, "COALESCE", NULL);
+	newc->tsql_is_null = c->tsql_is_null;
 	/* coalescecollid will be set by parse_collate.c */
 
-	newc->tsql_is_null = c->tsql_is_null;
-
 	/*
-	 * In T-SQL, the hook converts the arguments to the common type and to
-	 * the length of the ISNULL or COALESCE result.
+	 * In T-SQL, the hook chooses the result type of ISNULL or COALESCE and
+	 * converts the arguments to that type and length.
 	 */
 	if (sql_dialect == SQL_DIALECT_TSQL && coerce_coalesce_args_hook)
 		newcoercedargs = (*coerce_coalesce_args_hook) (pstate, newargs, newc);
 	else
 	{
+		newc->coalescetype = select_common_type(pstate, newargs, "COALESCE", NULL);
+
 		/* Convert arguments if necessary */
 		foreach(args, newargs)
 		{
