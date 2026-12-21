@@ -34,6 +34,7 @@ static bool planstate_walk_members(PlanState **planstates, int nplans,
 								   planstate_tree_walker_callback walker,
 								   void *context);
 
+coalesce_typmod_hook_type coalesce_typmod_hook = NULL;
 exprTypmod_hook_type exprTypmod_hook = NULL;
 
 /*
@@ -462,6 +463,9 @@ exprTypmod(const Node *expr)
 				Oid			coalescetype = cexpr->coalescetype;
 				int32		typmod;
 				ListCell   *arg;
+
+				if (coalesce_typmod_hook && cexpr->tsql_is_null)
+					return (*coalesce_typmod_hook)(cexpr);
 
 				if (exprType((Node *) linitial(cexpr->args)) != coalescetype)
 					return -1;
