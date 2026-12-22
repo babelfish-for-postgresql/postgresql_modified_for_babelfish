@@ -2386,7 +2386,8 @@ transformCoalesceExpr(ParseState *pstate, CoalesceExpr *c)
 
 	/*
 	 * In T-SQL, the hook chooses the result type of ISNULL or COALESCE and
-	 * converts the arguments to that type and length.
+	 * converts the arguments to that type, and ISNULL arguments also to the
+	 * ISNULL result typmod.
 	 */
 	if (sql_dialect == SQL_DIALECT_TSQL && coerce_coalesce_args_hook)
 		newcoercedargs = (*coerce_coalesce_args_hook) (pstate, newargs, newc);
