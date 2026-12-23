@@ -3864,15 +3864,36 @@ eval_const_expressions_mutator(Node *node,
 				 * need COALESCE at all: the result is that argument,
 				 * relabeled if needed to expose the COALESCE's typmod and
 				 * collation
+				 *
+				 * Babelfish does not compute a T-SQL result typmod for
+				 * COALESCE (only for ISNULL), so exprTypmod() reports -1
+				 * whenever the arguments differ in type or typmod.  Relabeling
+				 * with -1 would drop the surviving argument's length, for
+				 * example turn CHAR(20) into CHAR without a length, which TDS
+				 * cannot send.  So a T-SQL COALESCE keeps the surviving
+				 * argument's own typmod; its type and collation are still
+				 * relabeled.
+				 * TODO: BABEL-7493 gives COALESCE a T-SQL result typmod;
+				 * then this special case is no longer needed.
 				 */
 				if (list_length(newargs) == 1)
-					return applyRelabelType((Node *) linitial(newargs),
+				{
+					Node	   *survivor = (Node *) linitial(newargs);
+					int32		typmod;
+
+					if (sql_dialect == SQL_DIALECT_TSQL && !coalesceexpr->tsql_is_null)
+						typmod = exprTypmod(survivor);
+					else
+						typmod = exprTypmod(node);
+
+					return applyRelabelType(survivor,
 											coalesceexpr->coalescetype,
-											exprTypmod(node),
+											typmod,
 											coalesceexpr->coalescecollid,
 											COERCE_IMPLICIT_CAST,
 											-1,
 											false);
+				}
 
 				newcoalesce = makeNode(CoalesceExpr);
 				newcoalesce->coalescetype = coalesceexpr->coalescetype;
