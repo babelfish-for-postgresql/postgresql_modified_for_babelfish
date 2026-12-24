@@ -5488,6 +5488,12 @@ has_admin_privs_of_role(Oid member, Oid role)
 	if (member == role)
 		return false;
 
+	if ((bbf_check_member_has_direct_priv_to_grant_role_hook)
+		&& (*bbf_check_member_has_direct_priv_to_grant_role_hook)(member, role))
+	{
+		return true;
+	}
+
 	(void) roles_is_member_of(member, ROLERECURSE_PRIVS, role, &admin_role);
 	return OidIsValid(admin_role);
 }
