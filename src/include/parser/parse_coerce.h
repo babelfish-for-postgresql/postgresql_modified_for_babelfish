@@ -142,11 +142,11 @@ typedef Oid (*select_common_type_hook_type) (ParseState *pstate, List *exprs, co
 extern PGDLLEXPORT select_common_type_hook_type select_common_type_hook;
 typedef int32 (*select_common_typmod_hook_type) (ParseState *pstate, List *exprs, Oid common_type);
 
-typedef Node *(*handle_constant_literals_hook_type) (ParseState *pstate, Node *e);
-extern PGDLLEXPORT handle_constant_literals_hook_type handle_constant_literals_hook;
-
 typedef void (*set_common_typmod_case_expr_hook_type) (ParseState *pstate, List *exprs, CaseExpr *newc);
 extern PGDLLIMPORT set_common_typmod_case_expr_hook_type set_common_typmod_case_expr_hook;
+
+typedef List *(*coerce_coalesce_args_hook_type) (ParseState *pstate, List *exprs, CoalesceExpr *newc);
+extern PGDLLIMPORT coerce_coalesce_args_hook_type coerce_coalesce_args_hook;
 
 typedef Node *(*post_transform_expr_recurse_hook_type) (ParseState *pstate, Node *expr);
 extern PGDLLIMPORT post_transform_expr_recurse_hook_type post_transform_expr_recurse_hook;
