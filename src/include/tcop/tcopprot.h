@@ -45,6 +45,9 @@ extern PGDLLIMPORT int log_statement;
 
 extern PGDLLIMPORT int restrict_nonsystem_relation_kind;
 
+typedef void (*bbf_process_interrupts_hook_type) (void);
+extern PGDLLEXPORT bbf_process_interrupts_hook_type bbf_process_interrupts_hook;
+
 extern List *pg_parse_query(const char *query_string);
 extern List *pg_rewrite_query(Query *query);
 extern List *pg_analyze_and_rewrite_fixedparams(RawStmt *parsetree,
