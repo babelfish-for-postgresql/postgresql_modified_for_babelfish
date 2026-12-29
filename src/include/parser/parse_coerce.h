@@ -154,7 +154,11 @@ extern PGDLLIMPORT set_common_typmod_case_expr_hook_type set_common_typmod_case_
 typedef List *(*coerce_coalesce_args_hook_type) (ParseState *pstate, List *exprs, CoalesceExpr *newc);
 extern PGDLLIMPORT coerce_coalesce_args_hook_type coerce_coalesce_args_hook;
 
-typedef Node *(*post_transform_expr_recurse_hook_type) (ParseState *pstate, Node *expr);
+/*
+ * Called at the end of transformExprRecurse with the raw expression and the
+ * result of its transformation.
+ */
+typedef Node *(*post_transform_expr_recurse_hook_type) (ParseState *pstate, Node *raw, Node *expr);
 extern PGDLLIMPORT post_transform_expr_recurse_hook_type post_transform_expr_recurse_hook;
 
 #endif							/* PARSE_COERCE_H */
