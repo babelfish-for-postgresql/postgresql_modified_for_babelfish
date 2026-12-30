@@ -203,6 +203,9 @@ extern PGDLLEXPORT plansource_complete_hook_type plansource_complete_hook;
 typedef bool (*plansource_revalidate_hook_type) (CachedPlanSource *plansource);
 extern PGDLLEXPORT plansource_revalidate_hook_type plansource_revalidate_hook;
 
+typedef bool (*plansource_force_custom_plan_hook_type) (CachedPlanSource *plansource);
+extern PGDLLEXPORT plansource_force_custom_plan_hook_type plansource_force_custom_plan_hook;
+
 extern void InitPlanCache(void);
 extern void ResetPlanCache(void);
 
