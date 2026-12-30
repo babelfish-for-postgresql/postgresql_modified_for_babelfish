@@ -3297,6 +3297,9 @@ ProcessRecoveryConflictInterrupts(void)
 	}
 }
 
+/* Set by Babelfish TDS while it watches the client socket, see ProcessInterrupts() */
+bbf_process_interrupts_hook_type bbf_process_interrupts_hook = NULL;
+
 /*
  * ProcessInterrupts: out-of-line portion of CHECK_FOR_INTERRUPTS() macro
  *
@@ -3317,6 +3320,13 @@ ProcessInterrupts(void)
 	if (InterruptHoldoffCount != 0 || CritSectionCount != 0)
 		return;
 	InterruptPending = false;
+
+	/*
+	 * Let Babelfish TDS turn a client attention into a query cancel here,
+	 * outside signal context.
+	 */
+	if (bbf_process_interrupts_hook)
+		(*bbf_process_interrupts_hook) ();
 
 	if (ProcDiePending)
 	{
