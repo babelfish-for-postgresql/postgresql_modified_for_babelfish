@@ -518,6 +518,9 @@ ExecInitPartitionInfo(ModifyTableState *mtstate, EState *estate,
 	oldcxt = MemoryContextSwitchTo(proute->memcxt);
 
 	partrel = table_open(partOid, RowExclusiveLock);
+	if (persisted_col_dml_hook)
+		persisted_col_dml_hook(partrel,
+							   node ? node->operation : CMD_INSERT);
 
 	leaf_part_rri = makeNode(ResultRelInfo);
 	InitResultRelInfo(leaf_part_rri,

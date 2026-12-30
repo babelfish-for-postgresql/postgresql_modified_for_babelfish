@@ -89,6 +89,10 @@ extern PGDLLEXPORT ExecutorFinish_hook_type ExecutorFinish_hook;
 typedef void (*ExecutorEnd_hook_type) (QueryDesc *queryDesc);
 extern PGDLLEXPORT ExecutorEnd_hook_type ExecutorEnd_hook;
 
+/* Hook for validating an already-open DML target relation. */
+typedef void (*persisted_col_dml_hook_type) (Relation rel, CmdType operation);
+extern PGDLLEXPORT persisted_col_dml_hook_type persisted_col_dml_hook;
+
 /* Hook for plugins to get control in ExecCheckPermissions() */
 typedef bool (*ExecutorCheckPerms_hook_type) (List *rangeTable,
 											  List *rtePermInfos,

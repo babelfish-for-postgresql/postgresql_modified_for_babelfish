@@ -883,6 +883,9 @@ ExecInitResultRelation(EState *estate, ResultRelInfo *resultRelInfo,
 	Relation	resultRelationDesc;
 
 	resultRelationDesc = ExecGetRangeTableRelation(estate, rti, true);
+	if (persisted_col_dml_hook && estate->es_plannedstmt)
+		persisted_col_dml_hook(resultRelationDesc,
+							   estate->es_plannedstmt->commandType);
 	InitResultRelInfo(resultRelInfo,
 					  resultRelationDesc,
 					  rti,
